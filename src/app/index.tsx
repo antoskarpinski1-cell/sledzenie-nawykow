@@ -1,61 +1,74 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
+import { useState } from 'react';
+import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
+import { HabitRow } from '@/components/habit-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useHabits } from '@/hooks/use-habits';
+import { useTheme } from '@/hooks/use-theme';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
+function todayKey() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 export default function HomeScreen() {
+  const { habits, loaded, addHabit, toggleToday, deleteHabit } = useHabits();
+  const [newHabitName, setNewHabitName] = useState('');
+  const theme = useTheme();
+  const today = todayKey();
+
+  function handleAdd() {
+    addHabit(newHabitName);
+    setNewHabitName('');
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
-
-        <ThemedText type="code" style={styles.code}>
-          get started
+        <ThemedText type="title" style={styles.title}>
+          Nawyki
         </ThemedText>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
+        <ThemedView type="backgroundElement" style={styles.addRow}>
+          <TextInput
+            value={newHabitName}
+            onChangeText={setNewHabitName}
+            onSubmitEditing={handleAdd}
+            placeholder="Nowy nawyk, np. Medytacja"
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.input, { color: theme.text }]}
+            returnKeyType="done"
           />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
+          <Pressable
+            onPress={handleAdd}
+            style={[styles.addButton, { backgroundColor: theme.text }]}>
+            <ThemedText themeColor="background" type="smallBold">
+              Dodaj
+            </ThemedText>
+          </Pressable>
         </ThemedView>
 
-        {Platform.OS === 'web' && <WebBadge />}
+        {loaded && habits.length === 0 && (
+          <ThemedText themeColor="textSecondary" style={styles.emptyText}>
+            Brak nawyków. Dodaj pierwszy powyżej.
+          </ThemedText>
+        )}
+
+        <FlatList
+          data={habits}
+          keyExtractor={(habit) => habit.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <HabitRow
+              habit={item}
+              doneToday={item.completedDates.includes(today)}
+              onToggle={() => toggleToday(item.id)}
+              onDelete={() => deleteHabit(item.id)}
+            />
+          )}
+        />
       </SafeAreaView>
     </ThemedView>
   );
@@ -64,35 +77,42 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
+    alignItems: 'center',
   },
   safeArea: {
     flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    width: '100%',
     maxWidth: MaxContentWidth,
-  },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
     paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
+    gap: Spacing.three,
   },
   title: {
-    textAlign: 'center',
+    marginTop: Spacing.three,
   },
-  code: {
-    textTransform: 'uppercase',
+  addRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: Spacing.three,
+    alignItems: 'center',
   },
-  stepContainer: {
-    gap: Spacing.three,
-    alignSelf: 'stretch',
+  input: {
+    flex: 1,
+    fontSize: 16,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.two,
+  },
+  addButton: {
+    paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+    borderRadius: Spacing.two,
+  },
+  emptyText: {
+    textAlign: 'center',
+    marginTop: Spacing.five,
+  },
+  list: {
+    gap: Spacing.two,
+    paddingBottom: Spacing.five,
   },
 });
