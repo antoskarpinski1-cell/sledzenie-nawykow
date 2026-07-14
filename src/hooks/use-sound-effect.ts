@@ -5,7 +5,11 @@ export function useSoundEffect(source: number) {
   const player = useAudioPlayer(source);
 
   return useCallback(() => {
-    player.seekTo(0);
-    player.play();
+    try {
+      player.seekTo(0);
+      player.play();
+    } catch {
+      // Playback can be blocked (e.g. browser autoplay policy) — safe to ignore.
+    }
   }, [player]);
 }

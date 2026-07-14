@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +8,8 @@ import { HabitRow } from '@/components/habit-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useHabits } from '@/hooks/use-habits';
+import { ONBOARDING_COMPLETE_KEY } from '@/constants/storage-keys';
+import { HABITS_STORAGE_KEY, useHabits } from '@/hooks/use-habits';
 import { useTheme } from '@/hooks/use-theme';
 
 function todayKey() {
@@ -22,6 +25,11 @@ export default function HomeScreen() {
   function handleAdd() {
     addHabit(newHabitName);
     setNewHabitName('');
+  }
+
+  async function handleRestartOnboarding() {
+    await AsyncStorage.multiRemove([ONBOARDING_COMPLETE_KEY, HABITS_STORAGE_KEY]);
+    router.replace('/');
   }
 
   return (
@@ -69,6 +77,12 @@ export default function HomeScreen() {
             />
           )}
         />
+
+        <Pressable onPress={handleRestartOnboarding} style={styles.restartLink}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Wybierz nawyki od nowa
+          </ThemedText>
+        </Pressable>
       </SafeAreaView>
     </ThemedView>
   );
@@ -114,5 +128,9 @@ const styles = StyleSheet.create({
   list: {
     gap: Spacing.two,
     paddingBottom: Spacing.five,
+  },
+  restartLink: {
+    alignItems: 'center',
+    paddingVertical: Spacing.three,
   },
 });
