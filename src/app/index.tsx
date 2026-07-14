@@ -1,118 +1,91 @@
-import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { HabitRow } from '@/components/habit-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { useHabits } from '@/hooks/use-habits';
-import { useTheme } from '@/hooks/use-theme';
+import { ONBOARDING_COMPLETE_KEY } from '@/constants/storage-keys';
 
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
+const SPLASH_COLOR = '#208AEF';
+const MIN_VISIBLE_MS = 1100;
 
-export default function HomeScreen() {
-  const { habits, loaded, addHabit, toggleToday, deleteHabit } = useHabits();
-  const [newHabitName, setNewHabitName] = useState('');
-  const theme = useTheme();
-  const today = todayKey();
+export default function SplashGate() {
+  const opacity = useSharedValue(0);
+  const scale = useSharedValue(0.85);
+  const hasRevealed = useRef(false);
 
-  function handleAdd() {
-    addHabit(newHabitName);
-    setNewHabitName('');
+  useEffect(() => {
+    let cancelled = false;
+
+    async function bootstrap() {
+      const [onboarded] = await Promise.all([
+        AsyncStorage.getItem(ONBOARDING_COMPLETE_KEY),
+        new Promise<void>((resolve) => setTimeout(resolve, MIN_VISIBLE_MS)),
+      ]);
+      if (cancelled) return;
+      router.replace(onboarded === 'true' ? '/home' : '/onboarding/pick');
+    }
+
+    bootstrap();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function handleLayout() {
+    if (hasRevealed.current) return;
+    hasRevealed.current = true;
+    SplashScreen.hideAsync();
+    opacity.value = withTiming(1, { duration: 380, easing: Easing.out(Easing.quad) });
+    scale.value = withTiming(1, { duration: 480, easing: Easing.out(Easing.quad) });
   }
 
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ scale: scale.value }],
+  }));
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.title}>
-          Nawyki
-        </ThemedText>
-
-        <ThemedView type="backgroundElement" style={styles.addRow}>
-          <TextInput
-            value={newHabitName}
-            onChangeText={setNewHabitName}
-            onSubmitEditing={handleAdd}
-            placeholder="Nowy nawyk, np. Medytacja"
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.input, { color: theme.text }]}
-            returnKeyType="done"
-          />
-          <Pressable
-            onPress={handleAdd}
-            style={[styles.addButton, { backgroundColor: theme.text }]}>
-            <ThemedText themeColor="background" type="smallBold">
-              Dodaj
-            </ThemedText>
-          </Pressable>
-        </ThemedView>
-
-        {loaded && habits.length === 0 && (
-          <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-            Brak nawyków. Dodaj pierwszy powyżej.
-          </ThemedText>
-        )}
-
-        <FlatList
-          data={habits}
-          keyExtractor={(habit) => habit.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <HabitRow
-              habit={item}
-              doneToday={item.completedDates.includes(today)}
-              onToggle={() => toggleToday(item.id)}
-              onDelete={() => deleteHabit(item.id)}
-            />
-          )}
-        />
-      </SafeAreaView>
-    </ThemedView>
+    <View style={styles.container} onLayout={handleLayout}>
+      <Animated.View style={[styles.content, animatedStyle]}>
+        <View style={styles.badge}>
+          <Text style={styles.badgeMark}>✓</Text>
+        </View>
+        <Text style={styles.wordmark}>Nawyki</Text>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: SPLASH_COLOR,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  safeArea: {
-    flex: 1,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.three,
-  },
-  title: {
-    marginTop: Spacing.three,
-  },
-  addRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    padding: Spacing.two,
-    borderRadius: Spacing.three,
+  content: {
     alignItems: 'center',
+    gap: 16,
   },
-  input: {
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.two,
+  badge: {
+    width: 96,
+    height: 96,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  addButton: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
+  badgeMark: {
+    fontSize: 48,
+    fontWeight: '700',
+    color: SPLASH_COLOR,
   },
-  emptyText: {
-    textAlign: 'center',
-    marginTop: Spacing.five,
-  },
-  list: {
-    gap: Spacing.two,
-    paddingBottom: Spacing.five,
+  wordmark: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    letterSpacing: 0.5,
   },
 });

@@ -8,7 +8,8 @@ export type Habit = {
   completedDates: string[];
 };
 
-const STORAGE_KEY = 'habits';
+export const HABITS_STORAGE_KEY = 'habits';
+const STORAGE_KEY = HABITS_STORAGE_KEY;
 
 function formatDate(date: Date) {
   return date.toISOString().slice(0, 10);
