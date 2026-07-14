@@ -6,6 +6,8 @@ export type Habit = {
   name: string;
   createdAt: string;
   completedDates: string[];
+  targetPerDay?: number;
+  unit?: string;
 };
 
 export const HABITS_STORAGE_KEY = 'habits';

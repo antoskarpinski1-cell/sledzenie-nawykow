@@ -4,50 +4,93 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HabitOption } from '@/components/habit-option';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { PENDING_HABITS_KEY } from '@/constants/storage-keys';
+import { PENDING_HABITS_KEY, type PendingHabitSelection } from '@/constants/storage-keys';
+import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { useTheme } from '@/hooks/use-theme';
 
-const SUGGESTED_HABITS = [
-  { emoji: '💧', name: 'Pij wodę' },
-  { emoji: '🏃', name: 'Aktywność fizyczna' },
+const MIN_REQUIRED = 3;
+
+type CountableConfig = { unit: string; defaultTarget: number; min: number; max: number };
+
+type SuggestedHabit = {
+  emoji: string;
+  name: string;
+  countable?: CountableConfig;
+};
+
+const SUGGESTED_HABITS: SuggestedHabit[] = [
+  { emoji: '💧', name: 'Pij wodę', countable: { unit: 'szklanki', defaultTarget: 8, min: 1, max: 12 } },
+  { emoji: '🏃', name: 'Sport' },
   { emoji: '📖', name: 'Czytanie' },
   { emoji: '🧘', name: 'Medytacja' },
   { emoji: '😴', name: 'Wcześniej spać' },
   { emoji: '📝', name: 'Dziennik' },
-  { emoji: '🥗', name: 'Zdrowe odżywianie' },
-  { emoji: '💪', name: 'Trening siłowy' },
+  { emoji: '🥗', name: 'Zdrowe jedzenie', countable: { unit: 'posiłki', defaultTarget: 3, min: 1, max: 6 } },
+  { emoji: '💪', name: 'Siłownia' },
   { emoji: '🚶', name: 'Spacer' },
   { emoji: '📵', name: 'Mniej ekranu' },
   { emoji: '🙏', name: 'Wdzięczność' },
   { emoji: '💰', name: 'Oszczędzanie' },
-  { emoji: '🎯', name: 'Planowanie dnia' },
+  { emoji: '🎯', name: 'Plan dnia' },
   { emoji: '🧹', name: 'Sprzątanie' },
   { emoji: '🎨', name: 'Kreatywność' },
 ];
 
 export default function PickHabitsScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [targets, setTargets] = useState<Record<string, number>>({});
   const theme = useTheme();
+  const playPop = useSoundEffect(require('@/assets/sounds/select-pop.wav'));
 
-  function toggle(name: string) {
+  function toggle(item: SuggestedHabit) {
+    const wasSelected = selected.has(item.name);
+    if (!wasSelected) {
+      playPop();
+    }
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(name)) {
-        next.delete(name);
+      if (next.has(item.name)) {
+        next.delete(item.name);
       } else {
-        next.add(name);
+        next.add(item.name);
       }
       return next;
+    });
+    if (!wasSelected && item.countable) {
+      setTargets((prev) => ({
+        ...prev,
+        [item.name]: prev[item.name] ?? item.countable!.defaultTarget,
+      }));
+    }
+  }
+
+  function adjustTarget(item: SuggestedHabit, delta: number) {
+    if (!item.countable) return;
+    setTargets((prev) => {
+      const current = prev[item.name] ?? item.countable!.defaultTarget;
+      const next = Math.min(item.countable!.max, Math.max(item.countable!.min, current + delta));
+      return { ...prev, [item.name]: next };
     });
   }
 
   async function handleContinue() {
-    await AsyncStorage.setItem(PENDING_HABITS_KEY, JSON.stringify([...selected]));
+    const payload: PendingHabitSelection = [...selected].map((name) => {
+      const suggestion = SUGGESTED_HABITS.find((item) => item.name === name);
+      return {
+        name,
+        targetPerDay: suggestion?.countable ? targets[name] ?? suggestion.countable.defaultTarget : undefined,
+        unit: suggestion?.countable?.unit,
+      };
+    });
+    await AsyncStorage.setItem(PENDING_HABITS_KEY, JSON.stringify(payload));
     router.push('/onboarding/loading');
   }
+
+  const remaining = Math.max(0, MIN_REQUIRED - selected.size);
 
   return (
     <ThemedView style={styles.container}>
@@ -56,7 +99,7 @@ export default function PickHabitsScreen() {
           Wybierz nawyki
         </ThemedText>
         <ThemedText themeColor="textSecondary">
-          Wybierz 3-4 nawyki, którymi chcesz zająć się na początek. Więcej dodasz później.
+          Wybierz co najmniej {MIN_REQUIRED} nawyki, którymi chcesz zająć się na początek. Więcej dodasz później.
         </ThemedText>
 
         <FlatList
@@ -65,33 +108,31 @@ export default function PickHabitsScreen() {
           numColumns={2}
           columnWrapperStyle={styles.row}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
-            const isSelected = selected.has(item.name);
-            return (
-              <Pressable style={styles.cellWrapper} onPress={() => toggle(item.name)}>
-                <ThemedView
-                  type={isSelected ? 'backgroundSelected' : 'backgroundElement'}
-                  style={[styles.cell, isSelected && { borderColor: theme.text }]}>
-                  <ThemedText style={styles.emoji}>{item.emoji}</ThemedText>
-                  <ThemedText type="small" style={styles.cellText}>
-                    {item.name}
-                  </ThemedText>
-                </ThemedView>
-              </Pressable>
-            );
-          }}
+          renderItem={({ item }) => (
+            <HabitOption
+              emoji={item.emoji}
+              name={item.name}
+              isSelected={selected.has(item.name)}
+              onToggle={() => toggle(item)}
+              countable={item.countable}
+              target={targets[item.name] ?? item.countable?.defaultTarget}
+              onAdjustTarget={(delta) => adjustTarget(item, delta)}
+            />
+          )}
         />
 
         <ThemedText type="small" themeColor="textSecondary" style={styles.counter}>
-          Wybrano: {selected.size}
+          {remaining > 0
+            ? `Wybrano ${selected.size} — jeszcze ${remaining} do minimum`
+            : `Wybrano ${selected.size}`}
         </ThemedText>
 
         <Pressable
-          disabled={selected.size === 0}
+          disabled={selected.size < MIN_REQUIRED}
           onPress={handleContinue}
           style={[
             styles.continueButton,
-            { backgroundColor: theme.text, opacity: selected.size === 0 ? 0.4 : 1 },
+            { backgroundColor: theme.text, opacity: selected.size < MIN_REQUIRED ? 0.4 : 1 },
           ]}>
           <ThemedText themeColor="background" type="smallBold">
             Kontynuuj
@@ -123,23 +164,6 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: Spacing.two,
-  },
-  cellWrapper: {
-    flex: 1,
-  },
-  cell: {
-    borderRadius: Spacing.three,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    padding: Spacing.three,
-    alignItems: 'center',
-    gap: Spacing.one,
-  },
-  emoji: {
-    fontSize: 28,
-  },
-  cellText: {
-    textAlign: 'center',
   },
   counter: {
     textAlign: 'center',

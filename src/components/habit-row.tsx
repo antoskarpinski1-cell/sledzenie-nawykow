@@ -31,6 +31,11 @@ export function HabitRow({ habit, doneToday, onToggle, onDelete }: HabitRowProps
 
       <View style={styles.info}>
         <ThemedText style={doneToday && styles.doneText}>{habit.name}</ThemedText>
+        {habit.targetPerDay && habit.targetPerDay > 1 && (
+          <ThemedText type="small" themeColor="textSecondary">
+            Cel: {habit.targetPerDay}x dziennie{habit.unit ? ` (${habit.unit})` : ''}
+          </ThemedText>
+        )}
         {streak > 0 && (
           <ThemedText type="small" themeColor="textSecondary">
             🔥 {streak} {streak === 1 ? 'dzień' : 'dni'} z rzędu

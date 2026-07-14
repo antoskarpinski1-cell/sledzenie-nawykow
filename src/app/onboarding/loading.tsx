@@ -4,10 +4,11 @@ import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingScene } from '@/components/loading-scene';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
-import { ONBOARDING_COMPLETE_KEY, PENDING_HABITS_KEY } from '@/constants/storage-keys';
+import { ONBOARDING_COMPLETE_KEY, PENDING_HABITS_KEY, type PendingHabitSelection } from '@/constants/storage-keys';
 import { HABITS_STORAGE_KEY, type Habit } from '@/hooks/use-habits';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -26,7 +27,7 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
-const MIN_LOADING_MS = 1800;
+const MIN_LOADING_MS = 2800;
 
 export default function OnboardingLoadingScreen() {
   const theme = useTheme();
@@ -36,17 +37,19 @@ export default function OnboardingLoadingScreen() {
     let cancelled = false;
 
     async function finishOnboarding() {
-      const [rawNames] = await Promise.all([
+      const [rawSelection] = await Promise.all([
         AsyncStorage.getItem(PENDING_HABITS_KEY),
         new Promise<void>((resolve) => setTimeout(resolve, MIN_LOADING_MS)),
       ]);
-      const names: string[] = rawNames ? JSON.parse(rawNames) : [];
+      const selection: PendingHabitSelection = rawSelection ? JSON.parse(rawSelection) : [];
       const createdAt = todayKey();
-      const habits: Habit[] = names.map((name) => ({
+      const habits: Habit[] = selection.map(({ name, targetPerDay, unit }) => ({
         id: `${Date.now()}-${name}`,
         name,
         createdAt,
         completedDates: [],
+        targetPerDay,
+        unit,
       }));
 
       await AsyncStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(habits));
@@ -66,7 +69,7 @@ export default function OnboardingLoadingScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.spacer} />
+        <LoadingScene />
         <View style={styles.bottomCluster}>
           <ThemedText type="subtitle" style={styles.heading}>
             Wczytujemy aplikację{'\n'}pod twoje preferencje
@@ -91,9 +94,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.four,
-  },
-  spacer: {
-    flex: 1,
   },
   bottomCluster: {
     alignItems: 'center',
