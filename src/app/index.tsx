@@ -1,21 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
+import { AmbientFallingIcons } from '@/components/ambient-falling-icons';
 import { ONBOARDING_COMPLETE_KEY } from '@/constants/storage-keys';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 
 const MIN_VISIBLE_MS = 2400;
-const ZOOM_DURATION = 1700;
 const FADE_DURATION = 900;
 
 export default function SplashGate() {
   const opacity = useSharedValue(0);
-  const scale = useSharedValue(0.55);
-  const glow = useSharedValue(0.3);
+  const scale = useSharedValue(0.7);
   const hasRevealed = useRef(false);
   const playChime = useSoundEffect(require('@/assets/sounds/splash-chime.wav'));
 
@@ -43,8 +43,7 @@ export default function SplashGate() {
     SplashScreen.hideAsync();
     playChime();
     opacity.value = withTiming(1, { duration: FADE_DURATION, easing: Easing.out(Easing.quad) });
-    scale.value = withTiming(1, { duration: ZOOM_DURATION, easing: Easing.out(Easing.cubic) });
-    glow.value = withTiming(1, { duration: ZOOM_DURATION, easing: Easing.out(Easing.quad) });
+    scale.value = withSpring(1, { damping: 14, stiffness: 90, mass: 0.9 });
   }
 
   const contentStyle = useAnimatedStyle(() => ({
@@ -52,21 +51,11 @@ export default function SplashGate() {
     transform: [{ scale: scale.value }],
   }));
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: 0.35 + glow.value * 0.45,
-    transform: [{ scale: 0.85 + glow.value * 0.3 }],
-  }));
-
   return (
     <View style={styles.container} onLayout={handleLayout}>
+      <AmbientFallingIcons count={16} color="#FFFFFF" opacity={0.18} />
       <Animated.View style={[styles.content, contentStyle]}>
-        <View style={styles.frameWrap}>
-          <Animated.View style={[styles.haloOuter, glowStyle]} />
-          <View style={styles.haloInner} />
-          <View style={styles.frame}>
-            <Text style={styles.mark}>🔥</Text>
-          </View>
-        </View>
+        <Image source={require('@/assets/images/logo.png')} style={styles.logo} contentFit="contain" />
         <Text style={styles.wordmark}>Nawyki</Text>
       </Animated.View>
     </View>
@@ -76,61 +65,22 @@ export default function SplashGate() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#0A0A12',
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: {
     alignItems: 'center',
-    gap: 22,
+    gap: 36,
   },
-  frameWrap: {
-    width: 128,
-    height: 128,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  haloOuter: {
-    position: 'absolute',
-    width: 176,
-    height: 176,
-    borderRadius: 88,
-    backgroundColor: '#FFFFFF',
-    opacity: 0.35,
-  },
-  haloInner: {
-    position: 'absolute',
-    width: 148,
-    height: 148,
-    borderRadius: 74,
-    backgroundColor: '#FFFFFF',
-    opacity: 0.18,
-  },
-  frame: {
-    width: 112,
-    height: 112,
-    borderRadius: 28,
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#000000',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#FFFFFF',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.95,
-    shadowRadius: 18,
-    elevation: 18,
-  },
-  mark: {
-    fontSize: 52,
+  logo: {
+    width: 340,
+    height: 340,
   },
   wordmark: {
-    fontSize: 30,
+    fontSize: 42,
     fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 1,
-    textShadowColor: '#FFFFFF',
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 16,
   },
 });

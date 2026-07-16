@@ -1,56 +1,46 @@
-# Welcome to your Expo app 👋
+# Nawyki
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Prosta aplikacja mobilna (Expo / React Native) do śledzenia codziennych nawyków — bez konta, bez backendu, wszystko zapisywane lokalnie na urządzeniu.
 
-## Get started
+## Funkcje
 
-1. Install dependencies
+- **Onboarding** — wybór minimum 3 nawyków z listy sugestii (z ikonami i kategoriami) lub dodanie własnych; nawyki policzalne (np. picie wody) mają dzienny cel.
+- **Dziś** — lista nawyków na dany dzień z zaznaczaniem wykonania, pierścieniem postępu, dźwiękami i konfetti po ukończeniu wszystkich nawyków, oraz przypomnieniami (powiadomienia push) o wybranej porze.
+- **Wyzwania** — codzienne i miesięczne wyzwanie (losowane deterministycznie, takie samo dla wszystkich danego dnia/miesiąca) do odebrania po spełnieniu warunku, plus wyzwania oparte na seriach (streak) dla każdego nawyku z poziomami (pospolite / rzadkie / legendarne).
+- **Statystyki** — historia wykonania nawyków (dzień/tydzień/miesiąc) oraz plakietki specjalne za różne osiągnięcia.
+- **Znajomi** — zakładka na przyszłość (wymaga konta, obecnie niedostępna).
 
-   ```bash
-   npm install
-   ```
+Cała aplikacja jest w języku polskim i działa w jednym, stałym ciemnym motywie.
 
-2. Start the app
+## Stack technologiczny
 
-   ```bash
-   npx expo start
-   ```
+- [Expo](https://expo.dev) / React Native + [expo-router](https://docs.expo.dev/router/introduction/) (routing oparty na plikach)
+- TypeScript (`strict`)
+- Stan lokalny przez `@react-native-async-storage/async-storage`, bez zewnętrznego state managera
+- `react-native-reanimated`, `react-native-svg` — animacje i pierścień postępu
+- `expo-audio`, `expo-haptics`, `expo-notifications` — dźwięki, wibracje i przypomnienia
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Uruchomienie
 
 ```bash
-npm run reset-project
+npm install
+npm run start      # uruchamia Expo dev server (wybór platformy z CLI)
+npm run android     # uruchamia na Androidzie
+npm run ios         # uruchamia na iOS
+npm run web         # uruchamia w przeglądarce
+npm run lint        # eslint (eslint-config-expo)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Wymagana jest [aplikacja Expo Go](https://expo.dev/go) lub emulator/symulator.
 
-### Other setup steps
+## Struktura projektu
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```
+src/app/            # ekrany (expo-router), w tym grupa (tabs) z dolną nawigacją
+src/components/      # komponenty UI wielokrotnego użytku
+src/hooks/           # logika stanu (nawyki, wyzwania, przypomnienia, dźwięki)
+src/constants/        # motyw, palety kolorów/ikon, dane wyzwań i sugerowanych nawyków
+scripts/generate-sounds.js   # generuje efekty dźwiękowe (WAV) bez zewnętrznych zależności
+```
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Więcej szczegółów architektury znajduje się w [CLAUDE.md](CLAUDE.md).

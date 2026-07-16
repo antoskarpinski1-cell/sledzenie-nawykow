@@ -4,41 +4,19 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AmbientFallingIcons } from '@/components/ambient-falling-icons';
 import { HabitOption } from '@/components/habit-option';
+import { ProgressRing } from '@/components/progress-ring';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { GOLD, RING_GRADIENT } from '@/constants/palette';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { PENDING_HABITS_KEY, type PendingHabitSelection } from '@/constants/storage-keys';
+import { SUGGESTED_HABITS, type SuggestedHabit } from '@/constants/suggested-habits';
 import { useSoundEffect } from '@/hooks/use-sound-effect';
 import { useTheme } from '@/hooks/use-theme';
 
 const MIN_REQUIRED = 3;
-
-type CountableConfig = { unit: string; defaultTarget: number; min: number; max: number };
-
-type SuggestedHabit = {
-  emoji: string;
-  name: string;
-  countable?: CountableConfig;
-};
-
-const SUGGESTED_HABITS: SuggestedHabit[] = [
-  { emoji: '💧', name: 'Pij wodę', countable: { unit: 'szklanki', defaultTarget: 8, min: 1, max: 12 } },
-  { emoji: '🏃', name: 'Sport' },
-  { emoji: '📖', name: 'Czytanie' },
-  { emoji: '🧘', name: 'Medytacja' },
-  { emoji: '😴', name: 'Wcześniej spać' },
-  { emoji: '📝', name: 'Dziennik' },
-  { emoji: '🥗', name: 'Zdrowe jedzenie', countable: { unit: 'posiłki', defaultTarget: 3, min: 1, max: 6 } },
-  { emoji: '💪', name: 'Siłownia' },
-  { emoji: '🚶', name: 'Spacer' },
-  { emoji: '📵', name: 'Mniej ekranu' },
-  { emoji: '🙏', name: 'Wdzięczność' },
-  { emoji: '💰', name: 'Oszczędzanie' },
-  { emoji: '🎯', name: 'Plan dnia' },
-  { emoji: '🧹', name: 'Sprzątanie' },
-  { emoji: '🎨', name: 'Kreatywność' },
-];
 
 export default function PickHabitsScreen() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -84,23 +62,30 @@ export default function PickHabitsScreen() {
         name,
         targetPerDay: suggestion?.countable ? targets[name] ?? suggestion.countable.defaultTarget : undefined,
         unit: suggestion?.countable?.unit,
+        icon: suggestion?.icon,
+        accent: suggestion?.accent,
       };
     });
     await AsyncStorage.setItem(PENDING_HABITS_KEY, JSON.stringify(payload));
     router.push('/onboarding/loading');
   }
 
-  const remaining = Math.max(0, MIN_REQUIRED - selected.size);
-
   return (
     <ThemedView style={styles.container}>
+      <AmbientFallingIcons count={10} color={theme.textSecondary} opacity={0.1} />
       <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.title}>
-          Wybierz nawyki
-        </ThemedText>
-        <ThemedText themeColor="textSecondary">
-          Wybierz co najmniej {MIN_REQUIRED} nawyki, którymi chcesz zająć się na początek. Więcej dodasz później.
-        </ThemedText>
+        <ThemedView style={styles.headerRow}>
+          <ThemedText style={styles.heading}>Wybierz nawyki</ThemedText>
+          <ProgressRing
+            completed={Math.min(selected.size, MIN_REQUIRED)}
+            total={MIN_REQUIRED}
+            size={40}
+            strokeWidth={4}
+            gradientColors={RING_GRADIENT}
+            completeColor={GOLD}
+            bounceOnComplete
+          />
+        </ThemedView>
 
         <FlatList
           data={SUGGESTED_HABITS}
@@ -110,7 +95,8 @@ export default function PickHabitsScreen() {
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
             <HabitOption
-              emoji={item.emoji}
+              icon={item.icon}
+              accent={item.accent}
               name={item.name}
               isSelected={selected.has(item.name)}
               onToggle={() => toggle(item)}
@@ -120,12 +106,6 @@ export default function PickHabitsScreen() {
             />
           )}
         />
-
-        <ThemedText type="small" themeColor="textSecondary" style={styles.counter}>
-          {remaining > 0
-            ? `Wybrano ${selected.size} — jeszcze ${remaining} do minimum`
-            : `Wybrano ${selected.size}`}
-        </ThemedText>
 
         <Pressable
           disabled={selected.size < MIN_REQUIRED}
@@ -155,8 +135,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.four,
     gap: Spacing.two,
   },
-  title: {
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
     marginTop: Spacing.three,
+  },
+  heading: {
+    flexShrink: 1,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
   list: {
     gap: Spacing.two,
@@ -164,9 +154,6 @@ const styles = StyleSheet.create({
   },
   row: {
     gap: Spacing.two,
-  },
-  counter: {
-    textAlign: 'center',
   },
   continueButton: {
     alignItems: 'center',

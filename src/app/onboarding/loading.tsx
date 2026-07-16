@@ -1,16 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LoadingGear } from '@/components/loading-gear';
 import { LoadingScene } from '@/components/loading-scene';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { ONBOARDING_COMPLETE_KEY, PENDING_HABITS_KEY, type PendingHabitSelection } from '@/constants/storage-keys';
-import { HABITS_STORAGE_KEY, type Habit } from '@/hooks/use-habits';
-import { useTheme } from '@/hooks/use-theme';
+import { useHabits } from '@/hooks/use-habits';
+import { useSoundEffect } from '@/hooks/use-sound-effect';
 
 const QUOTES = [
   'Powtarzanie to matka nauki, a nawyk to jej najlepszy uczeń.',
@@ -23,15 +22,18 @@ const QUOTES = [
   'Dyscyplina to most między celami a osiągnięciami. — Jim Rohn',
 ];
 
-function todayKey() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 const MIN_LOADING_MS = 2800;
 
 export default function OnboardingLoadingScreen() {
-  const theme = useTheme();
   const quote = useMemo(() => QUOTES[Math.floor(Math.random() * QUOTES.length)], []);
+  const playWhir = useSoundEffect(require('@/assets/sounds/loading-whir.wav'));
+  const { addHabit } = useHabits();
+
+  useEffect(() => {
+    playWhir();
+    // Only meant to play once when the screen appears.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,17 +44,13 @@ export default function OnboardingLoadingScreen() {
         new Promise<void>((resolve) => setTimeout(resolve, MIN_LOADING_MS)),
       ]);
       const selection: PendingHabitSelection = rawSelection ? JSON.parse(rawSelection) : [];
-      const createdAt = todayKey();
-      const habits: Habit[] = selection.map(({ name, targetPerDay, unit }) => ({
-        id: `${Date.now()}-${name}`,
-        name,
-        createdAt,
-        completedDates: [],
-        targetPerDay,
-        unit,
-      }));
 
-      await AsyncStorage.setItem(HABITS_STORAGE_KEY, JSON.stringify(habits));
+      // Route through the shared habits context (not a direct AsyncStorage write) so
+      // the in-memory state every screen reads from actually reflects these habits.
+      for (const { name, targetPerDay, unit, icon, accent } of selection) {
+        addHabit({ name, targetPerDay, unit, icon, accent });
+      }
+
       await AsyncStorage.setItem(ONBOARDING_COMPLETE_KEY, 'true');
       await AsyncStorage.removeItem(PENDING_HABITS_KEY);
 
@@ -64,29 +62,33 @@ export default function OnboardingLoadingScreen() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
-    <ThemedView style={styles.container}>
+    <View style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <LoadingScene />
-        <View style={styles.bottomCluster}>
-          <ThemedText type="subtitle" style={styles.heading}>
-            Wczytujemy aplikację{'\n'}pod twoje preferencje
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" style={styles.quote}>
-            {quote}
-          </ThemedText>
-          <ActivityIndicator size="large" color={theme.text} style={styles.spinner} />
+        <View style={styles.sceneArea}>
+          <LoadingScene />
+        </View>
+
+        <View style={styles.textCluster}>
+          <Text style={styles.heading}>Wczytujemy aplikację{'\n'}pod twoje preferencje</Text>
+          <Text style={styles.quote}>{quote}</Text>
+        </View>
+
+        <View style={styles.gearArea}>
+          <LoadingGear size={60} />
         </View>
       </SafeAreaView>
-    </ThemedView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#0A0A12',
     alignItems: 'center',
   },
   safeArea: {
@@ -95,19 +97,29 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     paddingHorizontal: Spacing.four,
   },
-  bottomCluster: {
+  sceneArea: {
+    flex: 1,
+  },
+  textCluster: {
     alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
+    gap: Spacing.two,
   },
   heading: {
+    fontSize: 26,
+    lineHeight: 32,
+    fontWeight: '700',
+    color: '#FFFFFF',
     textAlign: 'center',
   },
   quote: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(255, 255, 255, 0.6)',
     textAlign: 'center',
     paddingHorizontal: Spacing.four,
   },
-  spinner: {
-    marginTop: Spacing.two,
+  gearArea: {
+    alignItems: 'center',
+    paddingVertical: Spacing.six,
   },
 });

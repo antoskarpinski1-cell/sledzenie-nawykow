@@ -1,11 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { hexToRgba } from '@/utils/color';
 
 type CountableConfig = {
   unit: string;
@@ -14,7 +16,8 @@ type CountableConfig = {
 };
 
 type HabitOptionProps = {
-  emoji: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  accent: string;
   name: string;
   isSelected: boolean;
   onToggle: () => void;
@@ -24,7 +27,8 @@ type HabitOptionProps = {
 };
 
 export function HabitOption({
-  emoji,
+  icon,
+  accent,
   name,
   isSelected,
   onToggle,
@@ -53,10 +57,12 @@ export function HabitOption({
         type={isSelected ? 'backgroundSelected' : 'backgroundElement'}
         style={[styles.cell, isSelected && { borderColor: theme.text }]}>
         <Animated.View style={[styles.badge, { backgroundColor: theme.text }, badgeStyle]}>
-          <Text style={[styles.badgeMark, { color: theme.background }]}>✓</Text>
+          <Ionicons name="checkmark" size={14} color={theme.background} />
         </Animated.View>
 
-        <Text style={styles.emoji}>{emoji}</Text>
+        <View style={[styles.iconBadge, { backgroundColor: hexToRgba(accent, 0.16) }]}>
+          <Ionicons name={icon} size={22} color={accent} />
+        </View>
         <ThemedText type="small" style={styles.label} numberOfLines={2}>
           {name}
         </ThemedText>
@@ -97,8 +103,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.one,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    minHeight: 88,
+    gap: 4,
+    minHeight: 96,
   },
   badge: {
     position: 'absolute',
@@ -110,14 +116,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeMark: {
-    fontSize: 12,
-    fontWeight: '700',
-    lineHeight: 14,
-  },
-  emoji: {
-    fontSize: 24,
-    lineHeight: 32,
+  iconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   label: {
     textAlign: 'center',
